@@ -1,108 +1,133 @@
-# procm
+# ProcM
 
-轻量级进程管理工具，类似 PM2，用于管理应用的启停、状态监控和日志查看。支持 Windows、Linux 和 macOS。
+A lightweight cross-platform process management tool, similar to PM2, for managing application lifecycle, status monitoring, and log viewing. Supports Windows, Linux, and macOS.
 
-## 架构说明
+## Architecture
 
-procm 采用 **Daemon + CLI + 系统托盘** 三层架构：
+ProcM uses a **Daemon + CLI + GUI** three-layer architecture:
 
-| 组件 | 说明 |
-|------|------|
-| `procm.exe` | 纯 CLI 工具（控制台子系统），通过 HTTP API 与 daemon 通信 |
-| `procm-gui.exe` | GUI 版本（Windows 子系统），双击启动系统托盘并自动拉起 daemon |
-| Daemon | 后台守护进程，通过 HTTP API（`127.0.0.1:9876`）提供服务 |
+| Component | Description |
+|-----------|-------------|
+| `procm.exe` | Pure CLI tool (console subsystem), communicates with daemon via HTTP API |
+| `procm-gui.exe` | GUI version (Windows subsystem), launches system tray and auto-starts daemon |
+| Daemon | Background service, provides HTTP API at `127.0.0.1:9876` |
 
-**架构特点：**
-- `procm.exe` 不包含任何 GUI 代码，适合终端使用和跨平台一致性
-- `procm-gui.exe` 独占系统托盘功能，双击即启动，全程无控制台窗口
-- Daemon 负责进程生命周期管理，CLI 和 GUI 均通过 API 与其交互
+**Architecture Features:**
+- `procm.exe` contains no GUI code, suitable for terminal use and cross-platform consistency
+- `procm-gui.exe` exclusively handles system tray functionality, double-click to start, no console window
+- Daemon manages process lifecycle, both CLI and GUI communicate with it via API
 
-## 快速开始
+## Features
 
-### 1. 编译
+### System Tray (procm-gui.exe)
+
+Right-click tray icon to access:
+
+| Menu Item | Description |
+|-----------|-------------|
+| Open in Browser | Launch web dashboard |
+| Start Daemon | Start daemon process (enabled when daemon is stopped) |
+| Restart Daemon | Restart daemon and all running applications (enabled when daemon is running) |
+| Shutdown Daemon | Shutdown daemon and stop all applications (enabled when daemon is running) |
+| Open Logs Dir | Open log directory in file explorer |
+| Exit | Exit tray, gracefully shutdown daemon and all applications |
+
+### Web Dashboard
+
+Access at `http://127.0.0.1:9876`
+
+Features:
+- View all registered applications with status (running/stopped/exited)
+- Start/Stop/Restart applications
+- View application logs in real-time
+- Create new applications
+- Edit application configuration
+- Light/Dark theme toggle
+
+### CLI Commands
+
+```bash
+procm ps              # View all application statuses
+procm start myapp     # Start application
+procm stop myapp      # Stop application
+procm logs myapp -f   # Follow application logs
+procm create ...      # Register new application
+procm inspect myapp   # View application details
+procm daemon          # Start daemon (terminal mode)
+```
+
+## Quick Start
+
+### 1. Build
 
 ```bash
 go run tools/build.go
 ```
 
-或使用完整构建流程：
+Or use the full build pipeline:
 
 ```bash
 go run tools/build.go all
 ```
 
-### 2. 启动 Daemon
+### 2. Start Daemon
 
-**方式一：GUI 模式（推荐 Windows 用户）**
+**Option 1: GUI Mode (Recommended for Windows)**
 
-双击 `procm-gui.exe`，系统托盘图标将出现，daemon 自动在后台启动。
+Double-click `procm-gui.exe`. The system tray icon will appear, and daemon starts automatically in the background.
 
-**方式二：终端模式**
+**Option 2: Terminal Mode**
 
 ```bash
 procm daemon
 ```
 
-### 3. 注册应用
+### 3. Register Application
 
 ```bash
 procm create --name myapp --command /path/to/myapp --args "-port,8080" --dir /work/dir --env "KEY=VALUE"
 ```
 
-### 4. 启动/停止/查看
+### 4. Start/Stop/View
 
 ```bash
-procm ps              # 查看所有应用状态
-procm start myapp     # 启动应用
-procm stop myapp      # 停止应用
-procm logs myapp -f   # 实时查看日志
+procm ps              # View all application statuses
+procm start myapp     # Start application
+procm stop myapp      # Stop application
+procm logs myapp -f   # Follow logs in real-time
 ```
 
-## CLI 命令参考
+## CLI Command Reference
 
 ### `procm ps`
 
-查看所有已注册应用的运行状态。
+View running status of all registered applications.
 
 ```bash
 procm ps
 ```
 
-输出示例：
-```
-NAME     PID     STATUS    UPTIME
-----     ---     ------    ------
-myapp    12345   running   2h30m
-worker   -       stopped   -
-```
-
 ### `procm create`
 
-注册一个新应用到 procm（不会自动启动）。
+Register a new application with procm (does not auto-start).
 
 ```bash
 procm create --name <name> --command <path> [flags]
 ```
 
-**参数：**
+**Parameters:**
 
-| 参数 | 简写 | 说明 | 必填 |
-|------|------|------|------|
-| `--name` | | 应用名称 | 是 |
-| `--command` | | 启动命令路径 | 是 |
-| `--args` | | 命令参数（逗号分隔） | 否 |
-| `--dir` | | 工作目录 | 否 |
-| `--env` | | 环境变量（格式：`KEY=VALUE`，可多次指定） | 否 |
-
-**示例：**
-
-```bash
-procm create --name web --command ./server --args "-port,8080" --env "DEBUG=1"
-```
+| Parameter | Short | Description | Required |
+|-----------|-------|-------------|----------|
+| `--name` | | Application name | Yes |
+| `--command` | | Command path | Yes |
+| `--args` | | Command arguments (comma-separated) | No |
+| `--dir` | | Working directory | No |
+| `--env` | | Environment variables (format: `KEY=VALUE`, can be specified multiple times) | No |
 
 ### `procm start <app>`
 
-启动指定的已注册应用。
+Start a registered application.
 
 ```bash
 procm start myapp
@@ -110,7 +135,7 @@ procm start myapp
 
 ### `procm stop <app>`
 
-停止指定的正在运行的应用。
+Stop a running application.
 
 ```bash
 procm stop myapp
@@ -118,7 +143,7 @@ procm stop myapp
 
 ### `procm inspect <app>`
 
-查看指定应用的详细信息，包括配置和运行时状态（JSON 格式）。
+View detailed information about an application, including configuration and runtime status (JSON format).
 
 ```bash
 procm inspect myapp
@@ -126,102 +151,144 @@ procm inspect myapp
 
 ### `procm logs <app>`
 
-查看指定应用的日志输出。
+View application log output.
 
 ```bash
-procm logs myapp      # 显示最后 50 行
-procm logs myapp -n 100    # 显示最后 100 行
-procm logs myapp -f        # 持续跟踪日志输出
+procm logs myapp      # Show last 50 lines
+procm logs myapp -n 100    # Show last 100 lines
+procm logs myapp -f        # Continuously follow log output
 ```
-
-**参数：**
-
-| 参数 | 简写 | 说明 | 默认值 |
-|------|------|------|--------|
-| `--follow` | `-f` | 持续跟踪日志输出 | `false` |
-| `--lines` | `-n` | 显示最后 N 行 | `50` |
 
 ### `procm daemon`
 
-启动 procm 后台守护进程，提供 HTTP API 服务（终端模式，无系统托盘）。
+Start procm background daemon, providing HTTP API service (terminal mode, no system tray).
 
 ```bash
 procm daemon
 ```
 
-## 构建工具
+## Build Tools
 
-`tools/build.go` 提供以下构建命令：
+`tools/build.go` provides the following build commands:
 
 ```bash
 go run tools/build.go [command]
 ```
 
-| 命令 | 说明 |
-|------|------|
-| `build` | 生成资源并编译 `procm.exe` + `procm-gui.exe`（默认） |
-| `clean` | 清理编译产物（.exe、.syso 等） |
-| `icon` | 从 PNG 生成 ICO 图标 |
-| `winres` | 生成 Windows 资源文件（.syso） |
-| `apps` | 编译 `apps/mockserver/mockserver.exe` |
-| `all` | 完整构建流程：icon → winres → build |
+| Command | Description |
+|---------|-------------|
+| `build` | Build `procm.exe` + `procm-gui.exe` |
+| `procm` | Build `procm.exe` only (CLI) |
+| `procm-gui` | Build `procm-gui.exe` only (GUI with tray) |
+| `mockserver` | Build `mockserver.exe` |
+| `apps` | Build all apps (mockserver) |
+| `web` | Build web dashboard (yarn install && yarn build) |
+| `icon` | Generate ICO from PNG |
+| `winres` | Generate Windows resource files (.syso) |
+| `clean` | Clean build artifacts |
+| `all` | Full build: web → icon → winres → build |
 
-## 项目结构
+## Project Structure
 
 ```
 procm/
 ├── cmd/
-│   ├── gui/           # procm-gui.exe 入口（Windows GUI 子系统）
-│   ├── create.go      # create 命令
-│   ├── daemon.go      # daemon 命令
-│   ├── inspect.go     # inspect 命令
-│   ├── logs.go        # logs 命令
-│   ├── ps.go          # ps 命令
-│   ├── root.go        # CLI 根命令
-│   ├── start.go       # start 命令
-│   └── stop.go        # stop 命令
+│   ├── procm/           # procm.exe entry point
+│   │   ├── main.go
+│   │   ├── daemon.go    # daemon command
+│   │   ├── start.go     # start command
+│   │   ├── stop.go      # stop command
+│   │   ├── ps.go        # ps command
+│   │   ├── logs.go      # logs command
+│   │   ├── create.go     # create command
+│   │   ├── inspect.go   # inspect command
+│   │   └── root.go      # CLI root
+│   └── procm-gui/       # procm-gui.exe entry point (Windows GUI)
 ├── internal/
-│   ├── client/        # HTTP API 客户端
-│   ├── daemon/        # HTTP server 和 handler
-│   ├── logger/        # 日志管理
-│   ├── process/       # 进程管理核心逻辑
-│   └── tray/          # 系统托盘实现
-├── tools/
-│   ├── build.go       # 构建脚本
-│   └── png2ico.go     # 图标转换工具
+│   ├── client/          # HTTP API client
+│   ├── daemon/          # HTTP server and handlers
+│   ├── logger/          # Log management
+│   ├── process/         # Process management core
+│   │   ├── proc_windows.go   # Windows-specific implementation
+│   │   └── proc_unix.go      # Unix/Linux/macOS implementation
+│   └── tray/            # System tray implementation
+│       ├── tray_windows.go   # Windows tray
+│       ├── tray_unix.go      # Unix tray
+│       └── types.go          # Callbacks and types
+├── ui/                  # Web dashboard (React + Vite)
+│   ├── src/
+│   │   ├── components/  # React components
+│   │   ├── lib/         # API and utilities
+│   │   ├── App.tsx      # Main app component
+│   │   └── index.css    # Tailwind styles
+│   └── index.html       # Entry HTML
 ├── apps/
-│   └── mockserver/    # 测试用的 mock HTTP server
-├── docs/              # 图标资源
-├── main.go            # procm.exe 入口
-└── go.mod             # Go 模块定义
+│   └── mockserver/      # Mock HTTP server for testing
+├── tools/
+│   ├── build.go         # Build script
+│   ├── png2ico.go      # Icon conversion tool
+│   └── dev.go          # Development script
+├── docs/                # Icon resources
+├── go.mod               # Go module definition
+└── go.sum
 ```
 
-## 跨平台支持
+## Cross-Platform Support
 
-procm 支持 Windows、Linux 和 macOS：
+ProcM supports Windows, Linux, and macOS:
 
-- **Windows**：完整支持，包括系统托盘和 Windows 资源图标
-- **Linux**：CLI 功能完整，daemon 模式可用
-- **macOS**：CLI 功能完整，daemon 模式可用
+- **Windows**: Full support including system tray and Windows resource icons
+- **Linux**: CLI functionality complete, daemon mode available
+- **macOS**: CLI functionality complete, daemon mode available
 
-平台差异通过 Go 的 build tags 隔离：
-- `internal/process/proc_windows.go` — Windows 进程操作
-- `internal/process/proc_unix.go` — Unix/Linux/macOS 进程操作
+Platform differences are isolated using Go build tags:
+- `internal/process/proc_windows.go` — Windows process operations
+- `internal/process/proc_unix.go` — Unix/Linux/macOS process operations
 
-## 数据存储
+## Data Storage
 
-| 路径 | 说明 |
-|------|------|
-| `~/.procm/state.json` | 应用配置和状态存储 |
-| `~/.procm/logs/<app>.log` | 应用日志输出 |
+| Path | Description |
+|------|-------------|
+| `~/.procm/state.json` | Application configuration and status storage |
+| `~/.procm/logs/<app>.log` | Application log output |
 
-## 开发依赖
+## Development Dependencies
 
 - Go 1.21+
-- [go-winres](https://github.com/tc-hib/go-winres)（可选，用于生成 Windows 资源）
+- [go-winres](https://github.com/tc-hib/go-winres) (optional, for Windows resource generation)
 
-安装 go-winres：
+Install go-winres:
 
 ```bash
 go install github.com/tc-hib/go-winres@latest
 ```
+
+## Process Lifecycle
+
+### Graceful Shutdown
+
+When tray exits or daemon is shutdown via API:
+
+1. All running applications receive stop signal
+2. Wait for all applications to stop (synchronous)
+3. Flush application logs
+4. Close daemon gracefully
+
+### Windows Job Object
+
+On Windows, processes started by daemon are assigned to a Job Object with `KILL_ON_JOB_CLOSE` flag. This ensures:
+
+- When daemon is killed, all child processes are automatically terminated
+- No orphaned processes remain
+
+## Web Dashboard Features
+
+- **Application List**: Sorted by name, showing status, PID, start time
+- **Actions**: Start, Stop, View Logs, Edit, Delete
+- **Real-time Logs**: Follow log output via SSE (Server-Sent Events)
+- **Theme**: Light/Dark mode toggle with localStorage persistence
+- **Create/Edit Modal**: Form-based application configuration
+
+## License
+
+MIT
